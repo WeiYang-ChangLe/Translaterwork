@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WordChoice — check your English word choice</title>
+<meta name="description" content="A bilingual word-choice checker: mark the word that does not fit, explain why, and compare alternatives.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <div class="wrap bar-inner">
+    <div class="brand">
+      <span class="mark">W</span>
+      <div>
+        <strong>WordChoice</strong>
+        <span class="tagline">check the word, not just the grammar</span>
+      </div>
+    </div>
+    <div class="bar-right">
+      <nav class="tabs" role="tablist">
+        <button class="tab is-active" data-tab="check" role="tab" aria-selected="true">Check my English</button>
+        <button class="tab" data-tab="translate" role="tab" aria-selected="false">Translate</button>
+        <button class="tab" data-tab="find" role="tab" aria-selected="false">Find my English</button>
+        <button class="tab" data-tab="list" role="tab" aria-selected="false">My list <span id="count" class="count">0</span></button>
+      </nav>
+      <button id="ai-btn" class="ai-chip" type="button" title="AI settings">
+        <span id="ai-dot" class="dot-off"></span><span id="ai-label">AI off</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- ---------------------------------------------------------- check -->
+  <section id="panel-check" class="panel is-active">
+    <div class="grid">
+      <div class="col">
+        <h1>Paste one sentence.</h1>
+        <p class="lede">WordChoice marks the word that does not fit, says why in one line, and offers three
+          alternatives with the difference between them.</p>
+
+        <label class="field">
+          <span class="label">Your sentence</span>
+          <textarea id="sentence-input" rows="4" maxlength="400"
+            placeholder="Last summer I very like this film."></textarea>
+          <span class="meta"><span id="counter">0</span> / 400 characters · one sentence at a time</span>
+        </label>
+
+        <div class="row">
+          <button id="check-btn" class="btn primary">Check</button>
+          <button id="sample-btn" class="btn ghost">Try an example</button>
+          <span id="status" class="status" role="status" aria-live="polite"></span>
+        </div>
+
+        <p id="ai-hint" class="hint">Free-form sentences need an AI key — open <button class="linklike" id="ai-hint-btn" type="button">AI settings</button>. Without a key this page still checks 12 built-in patterns.</p>
+
+        <div id="annotated" class="annotated" hidden></div>
+      </div>
+
+      <aside class="col">
+        <div id="card" class="card empty">
+          <p class="card-empty">Click an underlined word to see why it does not fit, and what to use instead.</p>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ------------------------------------------------------ translate -->
+  <section id="panel-translate" class="panel">
+    <h1>Translate, then choose.</h1>
+    <p class="lede">Paste a Chinese sentence to get English, or paste English to get a better version. You get
+      one recommended version, one or two alternatives, and the word choices behind them.</p>
+
+    <label class="field">
+      <span class="label">Chinese or English</span>
+      <textarea id="tr-input" rows="3" maxlength="400"
+        placeholder="我昨天在图书馆借了一本很有意思的书，但是我看不懂。"></textarea>
+    </label>
+
+    <div class="row">
+      <button id="tr-btn" class="btn primary">Translate</button>
+      <button id="tr-sample" class="btn ghost">Try an example</button>
+      <span id="tr-status" class="status" role="status" aria-live="polite"></span>
+    </div>
+
+    <div id="tr-out" class="tr-out" hidden></div>
+  </section>
+
+  <!-- ---------------------------------------------------------- find -->
+  <section id="panel-find" class="panel">
+    <h1>Start from the Chinese idea.</h1>
+    <p class="lede">Type a Chinese word you would look up. You get the English candidates side by side, in the
+      order a careful writer would consider them.</p>
+
+    <div class="row">
+      <input id="zh-input" class="input" list="zh-list" placeholder="喜欢 · 重要 · 建议 …" autocomplete="off">
+      <datalist id="zh-list"></datalist>
+      <button id="find-btn" class="btn primary">Find words</button>
+      <span id="find-status" class="status" role="status" aria-live="polite"></span>
+    </div>
+
+    <div id="find-note" class="find-note"></div>
+    <div id="candidates" class="candidates"></div>
+  </section>
+
+  <!-- ---------------------------------------------------------- list -->
+  <section id="panel-list" class="panel">
+    <div class="list-head">
+      <div>
+        <h1>My list</h1>
+        <p class="lede">Pairs you saved: your word, and the one that fits. They stay on this device and open
+          with no network.</p>
+      </div>
+      <div class="list-actions">
+        <span id="source" class="badge">local</span>
+        <button id="export-btn" class="btn ghost">Export</button>
+        <button id="clear-btn" class="btn ghost danger">Clear</button>
+      </div>
+    </div>
+    <ul id="saved-list" class="saved"></ul>
+    <p id="empty-list" class="empty-state">Nothing saved yet. Check a sentence and press Save on an
+      alternative.</p>
+  </section>
+
+</main>
+
+<!-- ---------------------------------------------------------- AI dialog -->
+<dialog id="ai-dialog" class="dialog">
+  <form method="dialog" class="dialog-inner">
+    <h2>AI settings</h2>
+    <p class="dialog-lede">WordChoice can ask a large language model for any sentence, instead of only the
+      built-in patterns. Two ways to connect it:</p>
+
+    <ol class="dialog-list">
+      <li><strong>Local server (safest).</strong> Run <code>python app.py</code> with your key in the
+        environment; the page calls <code>/api/check</code> and the key never reaches the browser.</li>
+      <li><strong>Browser key.</strong> Paste a key below; it is stored only in this browser's
+        <code>localStorage</code> and sent straight to the provider. Good for a class demo — not for a public
+        link.</li>
+    </ol>
+
+    <label class="field">
+      <span class="label">Provider</span>
+      <select id="ai-provider" class="input">
+        <option value="https://api.deepseek.com|deepseek-chat">DeepSeek (deepseek-chat)</option>
+        <option value="https://api.openai.com/v1|gpt-4o-mini">OpenAI (gpt-4o-mini)</option>
+        <option value="https://api.moonshot.cn/v1|moonshot-v1-8k">Moonshot (moonshot-v1-8k)</option>
+        <option value="custom">Custom…</option>
+      </select>
+    </label>
+
+    <label class="field">
+      <span class="label">Base URL</span>
+      <input id="ai-base" class="input" placeholder="https://api.deepseek.com" autocomplete="off">
+    </label>
+
+    <label class="field">
+      <span class="label">Model</span>
+      <input id="ai-model" class="input" placeholder="deepseek-chat" autocomplete="off">
+    </label>
+
+    <label class="field">
+      <span class="label">Proxy URL (optional — keeps the key on a server)</span>
+      <input id="ai-proxy" class="input" placeholder="https://wordchoice-ai.yourname.workers.dev" autocomplete="off">
+    </label>
+
+    <label class="field">
+      <span class="label">Access code (only if the proxy asks for one)</span>
+      <input id="ai-code" class="input" placeholder="class code" autocomplete="off">
+    </label>
+
+    <label class="field">
+      <span class="label">API key (only when there is no proxy)</span>
+      <input id="ai-key" class="input" type="password" placeholder="sk-…" autocomplete="off">
+    </label>
+
+    <div class="row dialog-actions">
+      <button id="ai-save" class="btn primary" type="button">Save</button>
+      <button id="ai-clear" class="btn ghost danger" type="button">Clear key</button>
+      <button class="btn ghost" value="close">Close</button>
+      <span id="ai-state" class="status"></span>
+    </div>
+    <p class="dialog-foot">Never commit a key to GitHub. If the page is on Pages and the key is in the browser,
+      treat it as public — use the local server or a proxy instead.</p>
+  </form>
+</dialog>
+
+<footer class="foot">
+  <div class="wrap">
+    <span>Grade 9 Digital Design · Bilingual Word-Choice Reference Tool</span>
+    <span class="dot">·</span>
+    <span id="mode">static build — saved on this device</span>
+  </div>
+</footer>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
