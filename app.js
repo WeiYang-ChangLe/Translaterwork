@@ -10,6 +10,8 @@
 const $ = (sel) => document.querySelector(sel);
 const KEY_PAIRS = "wc_saved_pairs";
 const KEY_AI = "wc_ai";
+const KEY_DRAFT_CHECK = "wc_draft_check";
+const KEY_DRAFT_TR = "wc_draft_translate";
 const MAX_PAIRS = 40;
 
 const state = {
@@ -305,6 +307,7 @@ async function runCheck() {
 
   $("#check-btn").disabled = false;
   state.busy = false;
+  if (flags.length) award(5, "check");
   logCheck(sentence, flags);
 }
 
@@ -339,6 +342,7 @@ async function savePair(pair) {
   writeLocal(pairs);
   try { await apiPost(entry); } catch (err) { /* static mode */ }
   renderSaved();
+  award(10, "save");
   setStatus(`Saved “${entry.good}”.`, "ok");
 }
 
@@ -432,6 +436,7 @@ async function doTranslate() {
     const data = await aiTranslate(text);
     renderTranslate(data, "ai");
     status.textContent = "";
+    award(8, "translate");
   } catch (err) {
     status.textContent = "Model unavailable: " + err.message;
     status.className = "status is-warn";
@@ -583,6 +588,91 @@ $("#ai-clear").addEventListener("click", async () => {
   $("#ai-state").textContent = "Key cleared.";
 });
 
+
+/* ---------------------------------------------------------------- account */
+
+function renderAccount({ user, profile }) {
+  const btn = $("#auth-btn");
+  const label = $("#auth-label");
+  const chip = $("#xp-chip");
+  if (!btn) return;
+  if (user) {
+    label.textContent = user.email ? user.email.split("@")[0] : "Signed in";
+    const xp = profile ? profile.total_xp : 0;
+    chip.textContent = xp + " XP";
+    chip.hidden = false;
+    btn.classList.add("is-on");
+  } else {
+    label.textContent = Cloud.configured ? "Sign in" : "Local only";
+    chip.hidden = true;
+    btn.classList.remove("is-on");
+  }
+}
+
+function openAuth() {
+  const d = $("#auth-dialog");
+  if (typeof d.showModal === "function") d.showModal(); else d.setAttribute("open", "");
+  $("#auth-state").textContent = "";
+  if (!Cloud.configured) {
+    $("#auth-state").textContent = "Supabase is not configured yet: fill SUPABASE_URL and SUPABASE_KEY in supabase.js.";
+    $("#auth-state").className = "status is-warn";
+  }
+}
+
+let authMode = "in";   // "in" | "up"
+
+function setAuthMode(mode) {
+  authMode = mode;
+  const up = mode === "up";
+  $("#auth-title").textContent = up ? "Create an account" : "Sign in";
+  $("#auth-submit").textContent = up ? "Create account" : "Sign in";
+  $("#auth-toggle").textContent = up ? "I already have an account" : "Create an account";
+  $("#auth-pass").setAttribute("autocomplete", up ? "new-password" : "current-password");
+  $("#auth-state").textContent = "";
+}
+
+async function submitAuth() {
+  const email = $("#auth-email").value.trim();
+  const pass = $("#auth-pass").value;
+  const state = $("#auth-state");
+  if (!Cloud.configured) {
+    state.textContent = "Supabase is not configured yet (see supabase.js).";
+    state.className = "status is-warn";
+    return;
+  }
+  if (!email || !pass) {
+    state.textContent = "Email and password are both required.";
+    state.className = "status is-warn";
+    return;
+  }
+  $("#auth-submit").disabled = true;
+  state.textContent = authMode === "up" ? "Creating the account…" : "Signing in…";
+  state.className = "status";
+  try {
+    if (authMode === "up") {
+      const res = await Cloud.signUp(email, pass);
+      state.textContent = res.needsConfirm
+        ? "Account created. Check your email for the confirmation link, then sign in."
+        : "Account created and signed in.";
+    } else {
+      await Cloud.signIn(email, pass);
+      state.textContent = "Signed in.";
+      setTimeout(() => { const d = $("#auth-dialog"); if (d.open) d.close(); }, 600);
+    }
+    state.className = "status is-ok";
+  } catch (err) {
+    state.textContent = err.message || String(err);
+    state.className = "status is-warn";
+  } finally {
+    $("#auth-submit").disabled = false;
+  }
+}
+
+/* Award XP without blocking the UI. */
+function award(amount, taskId) {
+  Cloud.addXP(amount, taskId).catch(() => {});
+}
+
 /* ---------------------------------------------------------------- wiring */
 
 function switchTab(name) {
@@ -598,6 +688,29 @@ function switchTab(name) {
 
 document.querySelectorAll(".tab").forEach((t) => {
   t.addEventListener("click", () => switchTab(t.dataset.tab));
+});
+
+$("#auth-btn").addEventListener("click", openAuth);
+$("#auth-submit").addEventListener("click", submitAuth);
+$("#auth-toggle").addEventListener("click", () => setAuthMode(authMode === "in" ? "up" : "in"));
+$("#auth-signout").addEventListener("click", async () => {
+  await Cloud.signOut();
+  $("#auth-state").textContent = "Signed out.";
+  $("#auth-state").className = "status";
+  setAuthMode("in");
+});
+$("#auth-pass").addEventListener("keydown", (e) => { if (e.key === "Enter") submitAuth(); });
+
+Cloud.onChange((state) => {
+  renderAccount(state);
+  const signedIn = Boolean(state.user);
+  $("#auth-signout").hidden = !signedIn;
+  $("#auth-submit").hidden = signedIn;
+  $("#auth-toggle").hidden = signedIn;
+  if (signedIn) {
+    $("#auth-title").textContent = "Your account";
+    $("#auth-lede").textContent = "Signed in. XP and streak sync through Supabase; saved word pairs stay on this device.";
+  }
 });
 
 $("#check-btn").addEventListener("click", runCheck);
@@ -636,6 +749,23 @@ $("#clear-btn").addEventListener("click", () => {
   if (confirm("Remove all saved pairs from this device?")) { writeLocal([]); renderSaved(); }
 });
 
+/* drafts live in localStorage, per the tutorial's split between local work and cloud progress */
+function wireDraft(selector, key, counterSelector) {
+  const el = $(selector);
+  const saved = localStorage.getItem(key);
+  if (saved && !el.value) {
+    el.value = saved;
+    if (counterSelector) $(counterSelector).textContent = String(saved.length);
+  }
+  let timer = null;
+  el.addEventListener("input", () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => localStorage.setItem(key, el.value), 400);
+  });
+}
+wireDraft("#sentence-input", KEY_DRAFT_CHECK, "#counter");
+wireDraft("#tr-input", KEY_DRAFT_TR);
+
 const dl = $("#zh-list");
 CANDIDATES.forEach((c) => {
   const opt = document.createElement("option");
@@ -652,6 +782,8 @@ if (demoTab) switchTab(demoTab);
 
 renderSaved();
 setMode();
+setAuthMode("in");
+Cloud.init();
 const aiReady = initAI();
 fetch("/api/sentences").then(() => { state.mode = "local"; setMode(); }).catch(() => {});
 

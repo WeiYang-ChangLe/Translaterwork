@@ -27,6 +27,9 @@
       <button id="ai-btn" class="ai-chip" type="button" title="AI settings">
         <span id="ai-dot" class="dot-off"></span><span id="ai-label">AI off</span>
       </button>
+      <button id="auth-btn" class="ai-chip" type="button" title="Account">
+        <span id="auth-label">Sign in</span><span id="xp-chip" class="xp-chip" hidden>0 XP</span>
+      </button>
     </div>
   </div>
 </header>
@@ -45,7 +48,8 @@
           <span class="label">Your sentence</span>
           <textarea id="sentence-input" rows="4" maxlength="400"
             placeholder="Last summer I very like this film."></textarea>
-          <span class="meta"><span id="counter">0</span> / 400 characters · one sentence at a time</span>
+          <span class="meta"><span id="counter">0</span> / 400 characters · one sentence at a time · draft kept in
+            this browser</span>
         </label>
 
         <div class="row">
@@ -126,6 +130,35 @@
 
 </main>
 
+<!-- ---------------------------------------------------------- auth dialog -->
+<dialog id="auth-dialog" class="dialog">
+  <form method="dialog" class="dialog-inner" id="auth-form">
+    <h2 id="auth-title">Sign in</h2>
+    <p class="dialog-lede" id="auth-lede">An account keeps your XP and your streak on every device. Your saved
+      word pairs stay on this device either way.</p>
+
+    <label class="field">
+      <span class="label">Email</span>
+      <input id="auth-email" class="input" type="email" autocomplete="email" placeholder="you@school.edu">
+    </label>
+
+    <label class="field">
+      <span class="label">Password</span>
+      <input id="auth-pass" class="input" type="password" autocomplete="current-password" placeholder="at least 6 characters">
+    </label>
+
+    <div class="row dialog-actions">
+      <button id="auth-submit" class="btn primary" type="button">Sign in</button>
+      <button id="auth-toggle" class="btn ghost" type="button">Create an account</button>
+      <button id="auth-signout" class="btn ghost danger" type="button" hidden>Sign out</button>
+      <button class="btn ghost" value="close">Close</button>
+    </div>
+    <p id="auth-state" class="status" role="status" aria-live="polite"></p>
+    <p class="dialog-foot" id="auth-foot">No account? Press “Create an account”. A confirmation email may be
+      required, depending on the project settings.</p>
+  </form>
+</dialog>
+
 <!-- ---------------------------------------------------------- AI dialog -->
 <dialog id="ai-dialog" class="dialog">
   <form method="dialog" class="dialog-inner">
@@ -195,6 +228,8 @@
   </div>
 </footer>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase.js"></script>
 <script src="data.js"></script>
 <script src="app.js"></script>
 </body>

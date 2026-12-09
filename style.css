@@ -244,3 +244,11 @@ main { padding: 36px 0 64px; }
 .tr-note-span { font-size: 13px; font-weight: 700; color: var(--ink); }
 .tr-note-why { font-size: 12.8px; color: var(--body); }
 .tr-note-better { font-size: 12.8px; color: var(--green); }
+
+
+/* ------------------------------------------------------------- account */
+.ai-chip.is-on { border-color: rgba(201,152,42,.55); color: #fff; }
+.xp-chip {
+  margin-left: 7px; padding: 1px 7px; border-radius: 10px; font-size: 10.5px; letter-spacing: .04em;
+  background: rgba(201,152,42,.22); color: #f0d9a2;
+}
